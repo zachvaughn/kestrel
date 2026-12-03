@@ -16,6 +16,12 @@ namespace kestrel {
                                             state.angular_velocity.z());
         derivative.attitude_dot.coeffs() = 0.5 * (state.attitude * omega_quat).coeffs();
 
+        // euler's rotation equations (body frame)
+        const Eigen::Vector3d& w = state.angular_velocity;
+        const Eigen::Vector3d angular_momentum = params.inertia * w;
+        derivative.angular_velocity_dot =
+            params.inertia.inverse() * (inputs.torque - w.cross(angular_momentum));
+
         return derivative;
         }
 } // namespace kestrel
