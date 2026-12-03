@@ -58,3 +58,28 @@ TEST(ComputeDerivative, GravityAcceleratesDown) {
 
     EXPECT_TRUE(derivative.velocity_dot.isApprox(Eigen::Vector3d(0, 0, 9.81)));
 }
+
+TEST(ComputeDerivative, NoSpinMeansNoAttitudeChange) {
+    kestrel::RigidBodyState state;
+    kestrel::RigidBodyParams params;
+    kestrel::RigidBodyInputs inputs;
+
+    kestrel::RigidBodyDerivative derivative = kestrel::compute_derivative(state, params, inputs);
+
+    EXPECT_TRUE(derivative.attitude_dot.coeffs().isZero());
+}
+
+TEST(ComputeDerivative, SpinAboutZ) {
+    kestrel::RigidBodyState state;
+    kestrel::RigidBodyParams params;
+    kestrel::RigidBodyInputs inputs;
+
+    state.angular_velocity = Eigen::Vector3d(0, 0, 1);
+
+    kestrel::RigidBodyDerivative derivative = kestrel::compute_derivative(state, params, inputs);
+
+    EXPECT_NEAR(derivative.attitude_dot.w(), 0.0, 1e-12);
+    EXPECT_NEAR(derivative.attitude_dot.x(), 0.0, 1e-12);
+    EXPECT_NEAR(derivative.attitude_dot.y(), 0.0, 1e-12);
+    EXPECT_NEAR(derivative.attitude_dot.z(), 0.5, 1e-12);
+}
