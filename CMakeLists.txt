@@ -35,7 +35,7 @@ target_link_libraries(kestrel PRIVATE kestrel_core)
 
 enable_testing()
 add_executable(kestrel_tests tests/test_rigid_body.cpp
-        tests/test_rigid_body.cpp)
+        tests/test_quadcopter.cpp)
 target_link_libraries(kestrel_tests PRIVATE kestrel_core GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(kestrel_tests)

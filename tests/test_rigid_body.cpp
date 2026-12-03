@@ -174,3 +174,36 @@ TEST(Rk4, ConstantSpinAboutZ) {
     EXPECT_NEAR(state.attitude.angularDistance(expected), 0.0, 1e-9);
     EXPECT_NEAR(state.attitude.norm(), 1.0, 1e-12);
 }
+
+TEST(Rk4, TorqueFreeBodyConservesMomentumAndEnergy) {
+    constexpr double dt = 0.001;
+    constexpr int steps = 10000;  // 10 seconds
+
+    kestrel::RigidBodyState state;
+    kestrel::RigidBodyParams params;
+    params.inertia = Eigen::Vector3d(1, 2, 3).asDiagonal();
+    state.angular_velocity = Eigen::Vector3d(0.3, 1.0, 0.5);  // spin on all three axes
+
+    auto no_inputs = [](const kestrel::RigidBodyState&) { return kestrel::RigidBodyInputs{}; };
+
+    // angular momentum rotated into the world frame: L = q * (I * w)
+    auto world_momentum = [&](const kestrel::RigidBodyState& s) -> Eigen::Vector3d {
+        return s.attitude * (params.inertia * s.angular_velocity);
+    };
+    // rotational kinetic energy: 1/2 w^2 I w
+    auto energy = [&](const kestrel::RigidBodyState& s) {
+        return 0.5 * s.angular_velocity.dot(params.inertia * s.angular_velocity);
+    };
+
+    const Eigen::Vector3d momentum_start = world_momentum(state);
+    const double energy_start = energy(state);
+
+    for (int i = 0; i < steps; ++i) {
+        state = kestrel::rk4_step(state, params, no_inputs, dt);
+    }
+
+    EXPECT_LT((world_momentum(state) - momentum_start).norm(), 1e-7);
+    EXPECT_NEAR(energy(state), energy_start, 1e-7);
+    EXPECT_NEAR(state.attitude.norm(), 1.0, 1e-12);
+    EXPECT_GT((state.angular_velocity - Eigen::Vector3d(0.3, 1.0, 0.5)).norm(), 1e-2);
+}
