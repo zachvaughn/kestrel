@@ -1,6 +1,7 @@
 #pragma once
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
+#include <functional>
 
 namespace kestrel {
     struct RigidBodyState {
@@ -28,6 +29,21 @@ namespace kestrel {
     };
 
     RigidBodyDerivative compute_derivative(const RigidBodyState& state,
-        const RigidBodyParams& params,
-        const RigidBodyInputs& inputs);
+                                           const RigidBodyParams& params,
+                                           const RigidBodyInputs& inputs);
+
+    // computes the inputs acting on the body for a given state,
+    // called at every RK4 stage, since forces can depend on the state.
+    using InputsFn = std::function<RigidBodyInputs(const RigidBodyState&)>;
+
+    // returns state + derivative * dt
+    RigidBodyState apply_derivative(const RigidBodyState& state,
+                                    const RigidBodyDerivative& derivative,
+                                    double dt);
+
+    // advances the state by dt using RK4
+    RigidBodyState rk4_step(const RigidBodyState& state,
+                            const RigidBodyParams& params,
+                            const InputsFn& inputs_fn,
+                            double dt);
 } // namespace kestrel

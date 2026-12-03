@@ -1,5 +1,6 @@
 #include<gtest/gtest.h>
 #include<Eigen/Geometry>
+#include<numbers>
 #include "kestrel/rigid_body.hpp"
 
 TEST(Sanity, IdentityQuaternionIsUnit) {
@@ -126,4 +127,50 @@ TEST(ComputeDerivative, GyroscopicCoupling) {
     EXPECT_NEAR(derivative.angular_velocity_dot.x(), 0.0, 1e-12);
     EXPECT_NEAR(derivative.angular_velocity_dot.y(), 0.0, 1e-12);
     EXPECT_NEAR(derivative.angular_velocity_dot.z(), -1.0 / 3.0, 1e-12);
+}
+
+TEST(Rk4, FreeFallMatchesClosedForm) {
+    constexpr double g = 9.81;
+    constexpr double dt = 0.01;
+    constexpr int steps = 200;  // 2 seconds
+
+    kestrel::RigidBodyState state;
+    kestrel::RigidBodyParams params;
+    params.mass = 2.0;
+
+    auto gravity = [&](const kestrel::RigidBodyState&) {
+        kestrel::RigidBodyInputs inputs;
+        inputs.force = Eigen::Vector3d(0, 0, params.mass * g);
+        return inputs;
+    };
+
+    for (int i = 0; i < steps; ++i) {
+        state = kestrel::rk4_step(state, params, gravity, dt);
+    }
+
+    const double t = steps * dt;
+    EXPECT_NEAR(state.velocity.z(), g * t, 1e-9);            // v = g*t
+    EXPECT_NEAR(state.position.z(), 0.5 * g * t * t, 1e-9);  // z = 1/2 g t^2, positive = down
+    EXPECT_NEAR(state.position.x(), 0.0, 1e-12);
+    EXPECT_NEAR(state.position.y(), 0.0, 1e-12);
+}
+
+TEST(Rk4, ConstantSpinAboutZ) {
+    constexpr int steps = 1000;
+    const double dt = std::numbers::pi / steps; // total time = pi seconds
+
+    kestrel::RigidBodyState state;
+    kestrel::RigidBodyParams params;
+    state.angular_velocity = Eigen::Vector3d(0, 0, 1);
+
+    auto no_inputs = [](const kestrel::RigidBodyState&) { return kestrel::RigidBodyInputs{}; };
+
+    for (int i = 0; i < steps; ++i) {
+        state = kestrel::rk4_step(state, params, no_inputs, dt);
+    }
+
+    // 1 rad/s for pi seconds = a half turn (180 yaw)
+    const Eigen::Quaterniond expected(Eigen::AngleAxisd(std::numbers::pi, Eigen::Vector3d::UnitZ()));
+    EXPECT_NEAR(state.attitude.angularDistance(expected), 0.0, 1e-9);
+    EXPECT_NEAR(state.attitude.norm(), 1.0, 1e-12);
 }
